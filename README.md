@@ -38,3 +38,5 @@ Fotoğraf Baskı Boyutu ve fotoğrafın özgün piksel ölçülerini okuma özel
 [Fotoğraf Bilgilerini Temizle](https://dogukaska.github.io/foto/bilgileri-temizle/) JPG’deki standart EXIF konum, tarih ve cihaz bilgilerini gösterir. Seçilen alanlar yeniden sıkıştırma olmadan temizlenir. Temiz kopyada EXIF yönü ve ICC renk profili korunur. JPEG’in ana görüntüsüne ekli XMP, IPTC, üretici notu, yorum ve önizleme verileri çıkarılır.
 
 [Fotoğrafları Birleştir](https://dogukaska.github.io/foto/birlestir/) fotoğrafları yan yana, alt alta veya ızgarada düzenler ve JPG ya da PNG üretir. İki araç da tarayıcıda çalışır. Geliştirme ve testler OpenAI Codex desteğiyle yapıldı.
+
+[Fotoğrafı Kırp ve Döndür](https://dogukaska.github.io/foto/kadraj/) fotoğrafın kadrajını, yönünü ve ayna görüntüsünü cihazda ayarlar. Kare, dikey gönderi, hikâye, geniş ekran veya özel piksel ölçülerinde JPG ya da PNG indirilebilir.

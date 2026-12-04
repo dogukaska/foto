@@ -6,6 +6,9 @@ function reset() {
   $("download").disabled = true;
   $("preview").hidden = true;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
+  $("preview").removeAttribute("src");
+  previewUrl = null;
+  $("status").textContent = "";
 }
 $("file").addEventListener("change",() => {
   reset();
@@ -48,7 +51,12 @@ $("run").addEventListener("click",async () => {
           if (attempt.blob.size <= bytes) { best=attempt; lower=quality; } else upper=quality;
         }
         ready = {blob:best.blob,name:baseName(file.name)+"."+best.ext};
-        $("status").textContent = (ready.blob.size/1000).toLocaleString("tr",{maximumFractionDigits:2})+" KB · "+resized.width+" × "+resized.height+" piksel";
+        const kb = new Intl.NumberFormat("tr", {maximumFractionDigits: 2});
+        const saving = Math.round(100 * (1 - ready.blob.size / file.size));
+        const comparison = saving > 0 ? " · %" + saving + " daha küçük" : "";
+        $("status").textContent = kb.format(file.size / 1000) + " KB → " +
+          kb.format(ready.blob.size / 1000) + " KB" + comparison +
+          " · " + resized.width + " × " + resized.height + " piksel";
         previewUrl = URL.createObjectURL(ready.blob);
         $("preview").src = previewUrl;
         $("preview").hidden = false;
