@@ -1,0 +1,4 @@
+.swatches { margin: 1rem 0; }
+.swatches button { display: inline-flex; align-items: center; gap: .5rem; }
+.chip { width: 1.2em; height: 1.2em; border: 1px solid var(--mute); border-radius: .25em; }
+#sample { padding: 1rem; border: 1px solid var(--mute); border-radius: .5rem; }
