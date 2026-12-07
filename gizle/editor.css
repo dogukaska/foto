@@ -7,3 +7,6 @@
 .position-controls summary { width: fit-content; padding-block: 8px; cursor: pointer; }
 .position-controls .row { margin-bottom: 8px; align-items: end; }
 .position-controls .row label { flex-basis: 75px; }
+
+.find-line { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.find-line:has(> :not([hidden])) { margin-bottom: 4px; }

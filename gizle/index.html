@@ -7,19 +7,22 @@
 <meta name="theme-color" content="#efede8">
 <link rel="icon" href="/icons/dijital-caki.svg">
 <link rel="stylesheet" href="/tool.css?v=20261126d">
-<link rel="stylesheet" href="editor.css?v=1">
+<link rel="stylesheet" href="editor.css?v=2">
 <script src="/theme.js?v=20261126c"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </head>
 <body><main class="tool">
 <header><a class="back" href="/foto/">Araçlara dön</a>
-<h1>Görsel Gizle</h1><p class="intro">Yüzleri veya özel bilgileri görünmez yap.</p></header>
+<h1>Görsel Gizle</h1><p class="intro">Yüzleri, telefon, IBAN, adres, plaka gibi özel bilgileri görünmez yap.</p></header>
 <section class="panel">
 <div class="ui-file-line">
   <input id="file" class="ui-hidden-input" type="file" accept="image/*,.heic,.heif">
   <label id="file-label" class="button" for="file">Görsel seç</label>
   <span id="file-name" class="file-name"></span>
-  <button id="find-faces" class="ui-quiet" type="button" hidden>Yüzleri bul</button>
+</div>
+<div class="find-line">
+  <button id="find-faces" type="button" hidden>Yüzleri bul</button>
+  <button id="find-info" type="button" hidden>Özel bilgileri bul</button>
 </div>
 <p id="status" role="status"></p>
 <div id="editor" hidden>

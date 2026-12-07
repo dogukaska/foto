@@ -1,8 +1,9 @@
 import {decode,download,baseName} from "../lib/image.js?v=3";
+import {findSensitive,CATS} from "./find.js?v=1";
 const $ = (id) => document.getElementById(id);
 const canvas = $("preview");
 let bitmap, name, crop, masks = [], history = [], tool = "blur", start, current, request = 0;
-let faces = [], faceScan = 0;
+let faces = [], faceScan = 0, findKind = "face";
 const sample = document.createElement("canvas");
 
 function blurArea(target, ctx, box, sx, sy) {
@@ -31,6 +32,11 @@ function clearFaces() {
   faces = [];
   $("blur-faces").hidden = $("clear-faces").hidden = true;
 }
+function showFound(kind) {
+  findKind = kind;
+  $("blur-faces").textContent = kind === "face" ? "Yüzleri bulanıklaştır" : "Bulunanları kapat";
+  $("blur-faces").hidden = $("clear-faces").hidden = faces.length === 0;
+}
 
 function snapshot() { history.push({crop:{...crop},masks:[...masks]}); }
 function paint(target, preview) {
@@ -40,7 +46,7 @@ function paint(target, preview) {
   ctx.clearRect(0,0,crop.w,crop.h);
   ctx.drawImage(bitmap,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);
   for (const box of masks) if (box.kind === "blur") blurArea(target,ctx,box,sx,sy);
-  ctx.fillStyle = "#171717";
+  ctx.fillStyle = "#2e3033";
   for (const box of masks) if (box.kind === "redact") ctx.fillRect(box.x-crop.x,box.y-crop.y,box.w,box.h);
   if (preview && faces.length) {
     ctx.strokeStyle = "#ffffff";
@@ -102,6 +108,7 @@ $("file").addEventListener("change",async () => {
   clearFaces();
   $("editor").hidden = true;
   $("find-faces").hidden = true;
+  $("find-info").hidden = true;
   $("file-name").textContent = "";
   $("file-label").textContent = "Görsel seç";
   $("status").textContent = "Görsel açılıyor…";
@@ -115,6 +122,7 @@ $("file").addEventListener("change",async () => {
     masks = []; history = []; start = current = null;
     $("editor").hidden = false;
     $("find-faces").hidden = false;
+    $("find-info").hidden = false;
     $("file-name").textContent = file.name;
     $("file-label").textContent = "Görsel değiştir";
     $("status").textContent = crop.w+" × "+crop.h+" piksel";
@@ -196,7 +204,7 @@ $("find-faces").addEventListener("click", async () => {
       const bottom = Math.ceil(Math.min(1,box.bottom+padY)*crop.h);
       return {x:crop.x+x,y:crop.y+y,w:right-x,h:bottom-y,kind:"blur"};
     });
-    $("blur-faces").hidden = $("clear-faces").hidden = faces.length === 0;
+    showFound("face");
     $("status").textContent = faces.length
       ? faces.length+" yüz bulundu. İşaretli alanları kontrol edip bulanıklaştırabilirsin."
       : "Yüz bulunamadı. İstersen alanı elle işaretle.";
@@ -210,7 +218,7 @@ $("blur-faces").addEventListener("click",() => {
   if (!faces.length) return;
   snapshot();
   masks.push(...faces);
-  $("status").textContent = faces.length+" yüz bulanıklaştırıldı.";
+  $("status").textContent = findKind === "face" ? faces.length+" yüz bulanıklaştırıldı." : faces.length+" alan kalıcı olarak kapatıldı.";
   clearFaces();
   draw();
 });
@@ -230,4 +238,46 @@ $("download").addEventListener("click",() => {
     else $("status").textContent = "PNG kaydedilemedi.";
     output.width=output.height=0;
   },"image/png");
+});
+
+// ---------- Özel bilgiler: yazı tanıma + kalıplar (telefon, e-posta, IBAN, TC, kart, plaka, adres, isim)
+$("find-info").addEventListener("click", async () => {
+  if (!bitmap) return;
+  clearFaces();
+  const scan = faceScan;
+  draw();
+  $("find-info").disabled = $("find-faces").disabled = true;
+  $("status").textContent = "Yazılar okunuyor… İlk seferde Türkçe okuma motoru indirilir.";
+  const src = document.createElement("canvas");
+  src.width = crop.w; src.height = crop.h;
+  src.getContext("2d").drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+  let ocr;
+  try {
+    ocr = await import("/belge/lib/ocr-engine.js?v=2");
+    const r = await ocr.recognize(src, crop.w, crop.h, (p) => {
+      if (scan === faceScan) $("status").textContent = "Yazılar okunuyor… %" + Math.round(p * 100);
+    });
+    if (scan !== faceScan) return;
+    const found = findSensitive(r.lines).filter((f) => CATS[f.cat].on);
+    faces = found.map(({ box }) => {
+      const pad = (box[3] - box[1]) * 0.2;
+      const x = Math.max(0, Math.floor(box[0] - pad)), y = Math.max(0, Math.floor(box[1] - pad));
+      const w = Math.min(crop.w, Math.ceil(box[2] + pad)) - x, h = Math.min(crop.h, Math.ceil(box[3] + pad)) - y;
+      return { x: crop.x + x, y: crop.y + y, w, h, kind: "redact" };
+    });
+    showFound("info");
+    const counts = {};
+    for (const f of found) counts[CATS[f.cat].label] = (counts[CATS[f.cat].label] || 0) + 1;
+    const list = Object.entries(counts).map(([k, n]) => n > 1 ? k + " (" + n + ")" : k).join(", ");
+    $("status").textContent = faces.length
+      ? "Bulunanlar: " + list + ". İşaretli alanları kontrol et, eksik kalan yeri elle seç."
+      : r.words.length ? "Özel bilgi bulunamadı. İstersen alanı elle işaretle." : "Görselde yazı bulunamadı.";
+    draw();
+  } catch (error) {
+    if (scan === faceScan) $("status").textContent = error.message || "Yazılar okunamadı.";
+  } finally {
+    src.width = src.height = 0;
+    await ocr?.closeWorker();
+    $("find-info").disabled = $("find-faces").disabled = false;
+  }
 });
