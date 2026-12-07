@@ -253,7 +253,7 @@ $("find-info").addEventListener("click", async () => {
   src.getContext("2d").drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
   let ocr;
   try {
-    ocr = await import("/belge/lib/ocr-engine.js?v=2");
+    ocr = await import("/belge/lib/ocr-engine.js?v=3");
     const r = await ocr.recognize(src, crop.w, crop.h, (p) => {
       if (scan === faceScan) $("status").textContent = "Yazılar okunuyor… %" + Math.round(p * 100);
     });
