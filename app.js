@@ -1,4 +1,4 @@
-import { decode, encode, FORMATS, baseName, fmtSize, download, makeCanvas, fitCanvas } from "./lib/image.js?v=3";
+import { decode, encode, encodeToSize, FORMATS, baseName, fmtSize, download, makeCanvas, fitCanvas } from "./lib/image.js?v=4";
 import { removeBackground, withBackground, trimToSubject } from "./lib/bg.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,7 @@ tabs.forEach((t) => t.addEventListener("click", () => {
   }
   $("tab-bg").classList.toggle("hidden", t.dataset.tab !== "bg");
   $("tab-conv").classList.toggle("hidden", t.dataset.tab !== "conv");
+  if (location.hash !== (t.dataset.tab === "conv" ? "#sikistir" : "")) history.replaceState(null, "", t.dataset.tab === "conv" ? "#sikistir" : location.pathname + location.search);
 }));
 tabs[0].parentElement.addEventListener("keydown", (event) => {
   const index = tabs.indexOf(event.target);
@@ -201,9 +202,16 @@ segment($("cv-fmt"), "f", (f) => {
   cv.fmt = f;
   $("cv-q-row").classList.toggle("hidden", !FORMATS[f].lossy);
   $("cv-note").textContent = cvNotes[f];
+  cvTargetUi();
   cvStale();
 });
-$("cv-q").addEventListener("change", (e) => { cv.q = parseFloat(e.target.value); cvStale(); });
+function cvTargetUi() {
+  const target = $("cv-q").value === "target";
+  cv.q = target ? "target" : parseFloat($("cv-q").value);
+  $("cv-kb-row").classList.toggle("hidden", !target || !FORMATS[cv.fmt].lossy);
+}
+$("cv-q").addEventListener("change", () => { cvTargetUi(); cvStale(); });
+$("cv-kb").addEventListener("input", cvStale);
 $("cv-size").addEventListener("change", (e) => { cv.size = parseInt(e.target.value, 10); cvStale(); });
 
 function typeLabel(f) {
@@ -273,7 +281,14 @@ function uniqueNames(items) {
 $("cv-go").addEventListener("click", async () => {
   if (cv.busy) return;
   const go = $("cv-go");
-  const controls = [go, $("cv-all"), $("cv-q"), $("cv-size"), ...$("cv-fmt").querySelectorAll("button")];
+  const controls = [go, $("cv-all"), $("cv-q"), $("cv-size"), $("cv-kb"), ...$("cv-fmt").querySelectorAll("button")];
+  const kb = Number($("cv-kb").value);
+  if (cv.q === "target" && FORMATS[cv.fmt].lossy && (!Number.isFinite(kb) || kb < 5 || kb > 50000)) {
+    $("cv-kb").focus();
+    $("cv-sum").textContent = "5 ile 50000 arasında bir KB değeri gir.";
+    $("cv-sum").classList.remove("hidden");
+    return;
+  }
   cv.busy = true;
   controls.forEach((control) => { control.disabled = true; });
   const { size, fmt, q } = cv;
@@ -300,8 +315,12 @@ $("cv-go").addEventListener("click", async () => {
       img.bitmap.close?.();
       const c = fitCanvas(full, size);
       if (fmt === "avif") info.textContent = "AVIF hazırlanıyor… (biraz sürebilir)";
-      const { blob, ext, fallback } = await encode(c, fmt, q);
-      const outW = c.width, outH = c.height;
+      const toSize = q === "target" && FORMATS[fmt].lossy;
+      if (toSize) info.textContent = `${kb} KB altına indiriliyor…`;
+      const r = toSize ? await encodeToSize(c, fmt, kb * 1000)
+        : await encode(c, fmt, q === "target" ? 0.95 : q);
+      const { blob, ext, fallback } = r;
+      const outW = r.width ?? c.width, outH = r.height ?? c.height;
       c.width = c.height = 0; full.width = full.height = 0;
       it.out = { blob, name: `${baseName(it.file.name)}.${ext}` };
       it.failed = false;
@@ -358,3 +377,14 @@ $("cv-clear").addEventListener("click", () => {
   $("cv-list").replaceChildren();
   cvButtons();
 });
+
+// #sikistir ile doğrudan sıkıştırma sekmesi; ?kb=500 ile boyut sınırı hazır gelir
+if (location.hash === "#sikistir") {
+  $("tool-tab-conv").click();
+  const kbParam = Number(new URLSearchParams(location.search).get("kb"));
+  if (kbParam >= 5 && kbParam <= 50000) {
+    $("cv-q").value = "target";
+    $("cv-kb").value = String(kbParam);
+    cvTargetUi();
+  }
+}
